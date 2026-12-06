@@ -28,6 +28,8 @@ class NotificationService: NSObject, ObservableObject {
     @Published var hasNotificationPermission = false
     @Published var pendingTripId: String? = nil // For deep linking
     private var currentFCMToken: String?
+    /// Optional override for unit tests to avoid UNUserNotificationCenter XPC deadlocks on simulator clones.
+    var permissionStatusProvider: (() async -> UNAuthorizationStatus)? = nil
     
     private override init() {
         super.init()
@@ -56,8 +58,14 @@ class NotificationService: NSObject, ObservableObject {
     }
     
     func checkPermissionStatus() async {
-        let settings = await center.notificationSettings()
-        let authorized = settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional
+        let status: UNAuthorizationStatus
+        if let provider = permissionStatusProvider {
+            status = await provider()
+        } else {
+            let settings = await center.notificationSettings()
+            status = settings.authorizationStatus
+        }
+        let authorized = status == .authorized || status == .provisional
         await MainActor.run {
             hasNotificationPermission = authorized
             if authorized {

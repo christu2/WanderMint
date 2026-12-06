@@ -1,0 +1,62 @@
+name: iOS Build & Unit Tests
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: iOS Unit Tests (WanderMintTests)
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Select Xcode & discover available iPhone simulator
+        id: sim
+        run: |
+          xcodebuild -version
+          SIM_ID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          ios_runtimes = sorted(
+              [k for k in data if "iOS" in k],
+              key=lambda k: [int(x) for x in k.split("iOS-")[-1].split("-") if x.isdigit()],
+              reverse=True
+          )
+          for rt in ios_runtimes:
+              iphones = [d for d in data[rt] if d.get("isAvailable") and "iPhone" in d.get("name", "")]
+              if iphones:
+                  print(iphones[-1]["udid"])
+                  sys.exit(0)
+          sys.exit(1)
+          ')
+          echo "Selected simulator UDID: $SIM_ID"
+          echo "udid=$SIM_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Build and run WanderMintTests
+        run: |
+          set -o pipefail
+          CMD=(xcodebuild test
+            -project WanderMint.xcodeproj
+            -scheme WanderMint
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}"
+            -only-testing:WanderMintTests
+            -parallel-testing-enabled NO
+            -test-timeouts-enabled YES
+            -default-test-execution-time-allowance 30
+            CODE_SIGNING_ALLOWED=NO)
+          if command -v xcbeautify >/dev/null 2>&1; then
+            "${CMD[@]}" | xcbeautify
+          else
+            "${CMD[@]}"
+          fi

@@ -97,7 +97,21 @@ struct WanderMintApp: App {
         AppCheck.setAppCheckProviderFactory(WanderMintAppCheckProviderFactory())
         #endif
         #if canImport(Firebase)
-        FirebaseApp.configure()
+        if FirebaseApp.app() == nil {
+            if Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
+                FirebaseApp.configure()
+            } else if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+                let options = FirebaseOptions(
+                    googleAppID: "1:000000000000:ios:0000000000000000",
+                    gcmSenderID: "000000000000"
+                )
+                options.projectID = "wandermint-ci-test"
+                options.apiKey = "test-api-key"
+                FirebaseApp.configure(options: options)
+            } else {
+                FirebaseApp.configure()
+            }
+        }
         setupFirebaseServices()
         #endif
     }
