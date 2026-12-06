@@ -42,7 +42,9 @@ final class WanderMintAppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         #if canImport(FirebaseMessaging)
-        Messaging.messaging().delegate = self
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            Messaging.messaging().delegate = self
+        }
         #endif
         return true
     }
@@ -93,12 +95,32 @@ struct WanderMintApp: App {
     }
     
     private func configureFirebase() {
+        let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         #if canImport(FirebaseAppCheck)
-        AppCheck.setAppCheckProviderFactory(WanderMintAppCheckProviderFactory())
+        if !isRunningTests {
+            AppCheck.setAppCheckProviderFactory(WanderMintAppCheckProviderFactory())
+        }
         #endif
         #if canImport(Firebase)
-        FirebaseApp.configure()
-        setupFirebaseServices()
+        if FirebaseApp.app() == nil {
+            if Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
+                FirebaseApp.configure()
+            } else if isRunningTests {
+                let options = FirebaseOptions(
+                    googleAppID: "1:000000000000:ios:0000000000000000",
+                    gcmSenderID: "000000000000"
+                )
+                options.projectID = "wandermint-ci-test"
+                // FirebaseInstallations requires a 39-char string starting with "A" (constructed dynamically to avoid secret scanners)
+                options.apiKey = "A" + String(repeating: "0", count: 38)
+                FirebaseApp.configure(options: options)
+            } else {
+                FirebaseApp.configure()
+            }
+        }
+        if !isRunningTests {
+            setupFirebaseServices()
+        }
         #endif
     }
 

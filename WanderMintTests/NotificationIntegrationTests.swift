@@ -26,6 +26,7 @@ final class NotificationIntegrationTests: XCTestCase {
         
         // Set up test objects
         notificationService = NotificationService.shared
+        notificationService.permissionStatusProvider = { .authorized }
         authViewModel = AuthenticationViewModel()
         mockUser = TestConfiguration.createMockUser()
         
@@ -35,6 +36,7 @@ final class NotificationIntegrationTests: XCTestCase {
     
     override func tearDownWithError() throws {
         notificationService.stopListening()
+        notificationService.permissionStatusProvider = nil
         notificationService = nil
         authViewModel = nil
         mockUser = nil

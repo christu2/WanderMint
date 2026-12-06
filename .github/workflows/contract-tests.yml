@@ -1,6 +1,8 @@
 name: Contract Tests
 
 on:
+  repository_dispatch:
+    types: [schema-updated]
   pull_request:
     paths:
       - 'WanderMint/Models/**'
@@ -23,12 +25,12 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Setup Node.js for contract tests
-        uses: actions/setup-node@v3
+        uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Clone shared-schemas repo
         run: |
