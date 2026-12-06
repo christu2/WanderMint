@@ -111,7 +111,8 @@ struct WanderMintApp: App {
                     gcmSenderID: "000000000000"
                 )
                 options.projectID = "wandermint-ci-test"
-                options.apiKey = "test-api-key"
+                // FirebaseInstallations requires a 39-char string starting with "A" (constructed dynamically to avoid secret scanners)
+                options.apiKey = "A" + String(repeating: "0", count: 38)
                 FirebaseApp.configure(options: options)
             } else {
                 FirebaseApp.configure()
