@@ -21,7 +21,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Select Xcode & discover available iPhone simulator
+      - name: Cache Swift Package Manager dependencies
+        uses: actions/cache@v4
+        with:
+          path: .spm-cache
+          key: spm-${{ runner.os }}-${{ hashFiles('**/Package.resolved') }}
+          restore-keys: |
+            spm-${{ runner.os }}-
+
+      - name: Select Xcode & boot available iPhone simulator
         id: sim
         run: |
           xcodebuild -version
@@ -41,22 +49,29 @@ jobs:
           sys.exit(1)
           ')
           echo "Selected simulator UDID: $SIM_ID"
+          xcrun simctl boot "$SIM_ID" || true
+          xcrun simctl bootstatus "$SIM_ID" -b
           echo "udid=$SIM_ID" >> "$GITHUB_OUTPUT"
 
       - name: Build and run WanderMintTests
         run: |
           set -o pipefail
-          CMD=(xcodebuild test
-            -project WanderMint.xcodeproj
-            -scheme WanderMint
-            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}"
-            -only-testing:WanderMintTests
-            -parallel-testing-enabled NO
-            -test-timeouts-enabled YES
-            -default-test-execution-time-allowance 30
-            CODE_SIGNING_ALLOWED=NO)
-          if command -v xcbeautify >/dev/null 2>&1; then
-            "${CMD[@]}" | xcbeautify
-          else
-            "${CMD[@]}"
+          set +e
+          xcodebuild test \
+            -project WanderMint.xcodeproj \
+            -scheme WanderMint \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -clonedSourcePackagesDirPath .spm-cache \
+            -only-testing:WanderMintTests \
+            -parallel-testing-enabled NO \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 30 \
+            CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee xcodebuild.log | tail -n 120
+          STATUS=${PIPESTATUS[0]}
+          if [ "$STATUS" -ne 0 ]; then
+            echo "::group::Full xcodebuild test failure tail"
+            grep -E "Test Case|Test Suite|failed|FAILED|error:|Crash|Terminating|Exception|Testing failed" xcodebuild.log | tail -n 120 || tail -n 120 xcodebuild.log
+            echo "::endgroup::"
+            exit "$STATUS"
           fi

@@ -42,7 +42,9 @@ final class WanderMintAppDelegate: NSObject, UIApplicationDelegate {
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
         #if canImport(FirebaseMessaging)
-        Messaging.messaging().delegate = self
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            Messaging.messaging().delegate = self
+        }
         #endif
         return true
     }
@@ -93,14 +95,17 @@ struct WanderMintApp: App {
     }
     
     private func configureFirebase() {
+        let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         #if canImport(FirebaseAppCheck)
-        AppCheck.setAppCheckProviderFactory(WanderMintAppCheckProviderFactory())
+        if !isRunningTests {
+            AppCheck.setAppCheckProviderFactory(WanderMintAppCheckProviderFactory())
+        }
         #endif
         #if canImport(Firebase)
         if FirebaseApp.app() == nil {
             if Bundle.main.path(forResource: "GoogleService-Info", ofType: "plist") != nil {
                 FirebaseApp.configure()
-            } else if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            } else if isRunningTests {
                 let options = FirebaseOptions(
                     googleAppID: "1:000000000000:ios:0000000000000000",
                     gcmSenderID: "000000000000"
@@ -112,7 +117,9 @@ struct WanderMintApp: App {
                 FirebaseApp.configure()
             }
         }
-        setupFirebaseServices()
+        if !isRunningTests {
+            setupFirebaseServices()
+        }
         #endif
     }
 
